@@ -194,6 +194,27 @@ h1{font-size:30px}h2{font-size:24px}h3{font-size:18px}
 .oculto{display:none!important}
 .pequeno{font-size:12px;color:var(--tinta2)}
 a{color:var(--roxo2)}
+
+/* Efeitos locais v2: sem CDN, sem dependências, sem bloquear o jogo. */
+.st-vencedora{outline:3px solid #60ee91;outline-offset:2px;box-shadow:0 0 14px #52e88a,0 8px 0 rgba(0,0,0,.25)!important}
+.st-jogada .st-vencedora .attr.ganhou{animation:st-pulso .65s ease-in-out 3}
+@keyframes st-pulso{50%{box-shadow:inset 0 0 0 3px #159947;background:#a0f5b9}}
+.st-seta{display:block;color:#ffe66b;font-size:14px;font-weight:900;text-shadow:0 1px 2px #2a0f6b}
+.st-fx-anchor{position:relative}
+.st-confete{position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:12}
+.st-confete i{position:absolute;left:50%;top:32%;width:var(--w);height:var(--h);background:var(--cor);border-radius:var(--r);opacity:0;animation:st-explodir var(--dur) cubic-bezier(.16,.65,.36,1) var(--delay) both}
+@keyframes st-explodir{0%{opacity:1;transform:translate(0,0) rotate(0)}70%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--rot))}}
+.st-confete.calmo i{animation:none;opacity:1;transform:translate(var(--x),var(--y));width:5px;height:5px;border-radius:50%}
+.st-rodada-intro{position:absolute;top:5px;left:50%;z-index:13;pointer-events:none;text-align:center;transform:translateX(-50%);color:#fff;line-height:1;font-family:var(--titulo);text-shadow:0 3px 0 #401083;background:#4b1fa8;border:2px solid #ffd34d;border-radius:18px;padding:8px 20px;animation:st-queda .9s both;box-shadow:0 6px 18px #2b1458}
+.st-rodada-intro b{display:block;font-size:50px;color:#ffe66b}
+@keyframes st-queda{0%{opacity:0;transform:translate(-50%,-45px) scale(.8)}22%,70%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,0) scale(.9)}}
+.st-mao-entra .carta{animation:st-distribuir .34s ease-out var(--st-delay,0ms) both}
+@keyframes st-distribuir{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.st-atributo{display:block;text-align:center;font-family:var(--titulo);font-size:clamp(19px,5vw,30px);color:#ffe66b}
+.st-jogada .carta{animation:st-jogada .32s ease-out both}
+@keyframes st-jogada{from{opacity:.3;transform:translateY(20px) scale(.93)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.st-rodada-intro,.st-mao-entra .carta,.st-jogada .carta,.st-vencedora .attr.ganhou{animation:none}.st-confete i{animation:none;opacity:1;transform:translate(var(--x),var(--y))}}
+
 </style>
 </head>
 <body>
@@ -435,6 +456,7 @@ async function tamanhoBaralho(id) {
 /* ---------------- navegacao ---------------- */
 let TELA = 'inicio';
 function ir(t) {
+  if (t !== TELA) FX.limpar();
   TELA = t; $$('.tela').forEach(s => s.classList.toggle('ativa', s.id === 't-' + t));
   $$('.nav button').forEach(b => b.classList.toggle('sel', b.dataset.ir === t));
   window.scrollTo(0, 0);
@@ -460,8 +482,135 @@ $('#b-qr').onclick = mostrarQR;
 
 /* ---------------- configuracoes ---------------- */
 const CFG = Object.assign({ jogadores: 2, deck: null, vis: 'carrossel', nomes: ['Você', 'Jogador 2', 'Jogador 3', 'Jogador 4', 'Jogador 5', 'Jogador 6'],
-  qi: 100, qiTeto: 160, aprende: true, porJog: 0, limite: 0, link: LINK_PADRAO, grupo: 'Todos' }, LS.get('cfg', {}));
+  qi: 100, qiTeto: 160, aprende: true, porJog: 0, limite: 0, link: LINK_PADRAO, grupo: 'Todos', sons: true, animacoes: true, volume: 75 }, LS.get('cfg', {}));
 const salvarCfg = () => LS.set('cfg', CFG);
+
+/* ---------------- efeitos de jogo (offline) ---------------- */
+const FX = (() => {
+  // frequência em Hz, início em segundos, duração, forma, intensidade.
+  const cues = {
+    toque:[[540,0,.055,'sine',.22]],
+    carta:[[390,0,.07,'triangle',.28],[610,.055,.09,'triangle',.20]],
+    atributo:[[660,0,.09,'sine',.30],[880,.07,.12,'sine',.24]],
+    rodada:[[125,0,.22,'triangle',.48],[420,.25,.065,'triangle',.22],[480,.36,.065,'triangle',.20],[540,.47,.065,'triangle',.20],[600,.58,.08,'triangle',.20]],
+    jogar:[[220,0,.10,'triangle',.28],[440,.08,.12,'triangle',.26]],
+    ganhou:[[523,0,.16,'triangle',.34],[659,.12,.16,'triangle',.34],[784,.24,.20,'triangle',.36],[1047,.40,.34,'sine',.36]],
+    perdeu:[[392,0,.17,'triangle',.26],[294,.13,.23,'triangle',.24]],
+    empate:[[440,0,.15,'sine',.28],[440,.19,.15,'sine',.28]],
+    finalGanhou:[[523,0,.18,'triangle',.35],[659,.16,.18,'triangle',.35],[784,.32,.18,'triangle',.35],[1047,.48,.22,'triangle',.36],[784,.70,.18,'triangle',.27],[1047,.86,.45,'triangle',.38],[523,.86,.45,'sine',.20]],
+    finalPerdeu:[[440,0,.20,'sine',.26],[349,.17,.23,'triangle',.25],[262,.36,.35,'sine',.24]],
+    finalEmpate:[[440,0,.14,'sine',.24],[523,.17,.14,'sine',.24],[440,.34,.23,'sine',.24]]
+  };
+  let ctx, master, media, ultimoJogo, ultimaRodada, ultimoSom = 0, fonte = '', confeteTimer, introTimer, introEl, maoEl;
+  const waves = new Map();
+  const volume = () => Math.max(0,Math.min(1,Number.isFinite(+CFG.volume) ? +CFG.volume/100 : .75));
+  const somLigado = () => CFG.sons !== false && volume()>0;
+  const animLigada = () => CFG.animacoes !== false;
+  const reduzido = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function obterContexto(){
+    if(ctx && ctx.state !== 'closed') return ctx;
+    const C = window.AudioContext || window.webkitAudioContext;
+    if(!C) return null;
+    try {ctx=new C();master=ctx.createGain();master.gain.value=volume()*.42;master.connect(ctx.destination);return ctx;}
+    catch(e){ctx=null;return null;}
+  }
+  function desbloquear(){
+    if(!somLigado()) return;
+    const c=obterContexto();
+    if(c && c.state!=='running') try {const p=c.resume();if(p && p.catch)p.catch(()=>{});}catch(e){}
+  }
+  function ajustar(){
+    if(master && ctx) try{master.gain.setValueAtTime(somLigado()?volume()*.42:0,ctx.currentTime);}catch(e){}
+    if(media) {try{media.volume=volume()*.7;if(!somLigado())media.pause();}catch(e){}}
+  }
+  function wav(nome){
+    if(waves.has(nome))return waves.get(nome);
+    const notas=cues[nome],rate=16000,len=Math.ceil((Math.max(...notas.map(n=>n[1]+n[2]))+.05)*rate),data=new Uint8Array(44+len*2),v=new DataView(data.buffer);
+    function tag(i,s){for(let k=0;k<s.length;k++)data[i+k]=s.charCodeAt(k);}
+    tag(0,'RIFF');v.setUint32(4,data.length-8,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,len*2,true);
+    for(let i=0;i<len;i++){let out=0;for(const [hz,ini,dur,tipo,amp] of notas){const t=i/rate-ini;if(t<0||t>=dur)continue;const env=Math.min(1,t/.012,(dur-t)/.055);const s=Math.sin(2*Math.PI*hz*t);out+=(tipo==='triangle'?2*Math.asin(s)/Math.PI:s)*env*amp*.6;}v.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,out))*32767),true);}
+    let raw='';for(let i=0;i<data.length;i++)raw+=String.fromCharCode(data[i]);const uri='data:audio/wav;base64,'+btoa(raw);waves.set(nome,uri);return uri;
+  }
+  function fallback(nome){
+    if(!somLigado() || !window.Audio) return Promise.resolve(false);
+    try{if(media)media.pause();media=new window.Audio(wav(nome));media.volume=volume()*.7;
+      const p=media.play();return Promise.resolve(p).then(()=>{fonte='HTMLAudio';return true;},()=>false);
+    }catch(e){return Promise.resolve(false);}
+  }
+  function play(nome){
+    if(!somLigado() || !cues[nome])return Promise.resolve(false);
+    const id=++ultimoSom;const c=obterContexto();
+    if(!c)return fallback(nome);
+    function tocar(){
+      if(!somLigado() || id!==ultimoSom || c.state!=='running')return false;
+      try{ajustar();const t=c.currentTime+.014;
+        for(const [hz,ini,dur,tipo,amp] of cues[nome]){
+          const o=c.createOscillator(),g=c.createGain(),s=t+ini;
+          o.type=tipo;o.frequency.setValueAtTime(hz,s);
+          g.gain.setValueAtTime(.0001,s);g.gain.linearRampToValueAtTime(amp,s+Math.min(.015,dur/3));g.gain.exponentialRampToValueAtTime(.0001,s+dur);
+          o.connect(g);g.connect(master);o.onended=()=>{try{o.disconnect();g.disconnect();}catch(e){}};o.start(s);o.stop(s+dur+.015);
+        }
+        fonte='WebAudio';return true;
+      }catch(e){return false;}
+    }
+    if(c.state==='running')return tocar()?Promise.resolve(true):fallback(nome);
+    // Safari/iOS e Chromium exigem retomar dentro de um gesto real.
+    try{const p=c.resume();if(c.state==='running')return tocar()?Promise.resolve(true):fallback(nome);
+      return new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(id!==ultimoSom)return resolve(false);if(tocar())return resolve(true);resolve(fallback(nome));};const timer=setTimeout(finish,350);Promise.resolve(p).then(finish,finish);});
+    }catch(e){return fallback(nome);}
+  }
+  function limparIntro(){clearTimeout(introTimer);if(introEl)introEl.remove();if(maoEl)maoEl.classList.remove('st-mao-entra');introEl=null;maoEl=null;}
+  function limpar(){limparIntro();clearTimeout(confeteTimer);document.querySelectorAll('.st-confete').forEach(n=>n.remove());}
+  function confete(alvo){
+    if(!alvo || !animLigada())return false;
+    clearTimeout(confeteTimer);document.querySelectorAll('.st-confete').forEach(n=>n.remove());
+    alvo.classList.add('st-fx-anchor');
+    const camada=document.createElement('div'),calmo=reduzido();
+    camada.className='st-confete'+(calmo?' calmo':'');camada.setAttribute('aria-hidden','true');
+    const cores=['#ffe45c','#ff6e86','#6df29b','#6edbff','#fff','#ac8cff','#ff9f43'];
+    const largura=Math.max(90,Math.min(320,alvo.clientWidth||180));
+    for(let i=0;i<(calmo?12:48);i++){
+      const p=document.createElement('i'),a=(i/(calmo?12:48))*Math.PI*2,r=largura*(.28+Math.random()*.47);
+      const vals={'--x':Math.round(Math.cos(a)*r)+'px','--y':Math.round(Math.sin(a)*r+(!calmo?35:0))+'px','--rot':Math.round(Math.random()*900-450)+'deg','--cor':cores[i%cores.length],'--w':(5+i%5)+'px','--h':(5+(i*3)%8)+'px','--r':i%3===0?'50%':'2px','--dur':(1050+i%8*65)+'ms','--delay':(i%7*24)+'ms'};
+      Object.keys(vals).forEach(k=>p.style.setProperty(k,vals[k]));camada.appendChild(p);
+    }
+    alvo.appendChild(camada);confeteTimer=setTimeout(()=>camada.remove(),calmo?1200:1800);return true;
+  }
+  function entrada(J,el){
+    if(ultimoJogo===J && ultimaRodada===J.rodada)return;
+    ultimoJogo=J;ultimaRodada=J.rodada;limparIntro();play('rodada');
+    if(!animLigada() || reduzido())return;
+    const topo=el.querySelector('.barra-topo');if(!topo)return;
+    topo.classList.add('st-fx-anchor');introEl=document.createElement('div');introEl.className='st-rodada-intro';introEl.setAttribute('aria-hidden','true');introEl.innerHTML='Rodada <b>'+J.rodada+'</b>';topo.appendChild(introEl);
+    maoEl=el.querySelector('.mao');if(maoEl){maoEl.querySelectorAll('.carta').forEach((c,i)=>c.style.setProperty('--st-delay',Math.min(i,9)*55+'ms'));maoEl.classList.add('st-mao-entra');}
+    introTimer=setTimeout(limparIntro,1000);
+  }
+  function resultado(reg,J,el){
+    const ganhou=reg.venc===J.eu;play(reg.venc==null?'empate':ganhou?'ganhou':'perdeu');
+    if(animLigada()&&!reduzido()){const v=el.querySelector('.versus');if(v)v.classList.add('st-jogada');}
+    if(!ganhou)return;
+    const alvo=el.querySelector('.st-vencedora[data-jogador="'+J.eu+'"]');
+    if(alvo && confete(alvo)){
+      // A explosão deve estar visível mesmo quando o placar ocupa a tela do celular.
+      const r=alvo.getBoundingClientRect();if(r.top>window.innerHeight*.78 || r.bottom<0){try{alvo.scrollIntoView({block:'center',behavior:'auto'});}catch(e){}}
+    }
+  }
+  function final(J,el){const ganhou=J.fim.venc===J.eu&&!J.fim.desistiu;play(ganhou?'finalGanhou':J.fim.desistiu||J.fim.venc!=null?'finalPerdeu':'finalEmpate');if(ganhou)confete(el.querySelector('.res'));}
+  function instalar(){
+    const gesto=()=>desbloquear();
+    document.addEventListener('pointerup',gesto,true);document.addEventListener('touchend',gesto,{capture:true,passive:true});document.addEventListener('keydown',gesto,true);
+    document.addEventListener('click',e=>{
+      desbloquear();limparIntro();
+      const b=e.target.closest && e.target.closest('button');
+      if(!b||b.disabled||b.matches('.attr,#j-ok,#r-prox,#j-sair,#m-ia,#m-am,#f-de-novo,#c-fx-test'))return;
+      play('toque');
+    },true);
+    window.addEventListener('pageshow',()=>{if(ctx&&ctx.state==='running')ajustar();});
+  }
+  return {play,ajustar,confete,entrada,resultado,final,limpar,limparIntro,instalar,fonte:()=>fonte};
+})();
+FX.instalar();
+
 
 /* ---------------- tela: inicio ---------------- */
 function telaInicio() {
@@ -793,21 +942,22 @@ function desenharJogo() {
   el.innerHTML = cabecalhoJogo() + `
   <div class="aviso">👉 <span>${instr}</span></div>
   ${J.sel != null ? `<div class="centro" style="color:#fff;font-family:var(--titulo);font-size:20px;margin:4px 0">👑 Sua carta</div>${cartaHTML(d, J.sel, { attr: J.attr, clicavel: true })}` : `<div class="painel centro roxo"><div style="font-size:46px">🂠</div><p>Toque numa carta da sua mão abaixo.</p></div>`}
-  ${J.attr != null ? `<div class="aviso">⚡ Atributo escolhido: <b style="color:#ffd34d">${esc(d.attrs[J.attr].n)}</b></div>` : ''}
+  ${J.attr != null ? `<div class="aviso" style="justify-content:center"><span>⚡ Atributo da rodada <b class="st-atributo">${esc(d.attrs[J.attr].n)}</b></span></div>` : ''}
   ${J.modo === 'amigos' && J.sel != null && J.attr != null ? `<div class="painel">${outros.map(i => `<div class="campo"><label>👤 Número da carta de ${esc(J.players[i].nome)}</label><input inputmode="numeric" data-p="${i}" placeholder="Ex.: ${String(J.players[i].mao[0] || 1).padStart(3, '0')}"></div>`).join('')}</div>` : ''}
   <button class="btn verde" id="j-ok" ${J.sel != null && J.attr != null ? '' : 'disabled'}>✔ Confirmar rodada</button>
   <div style="color:#fff;font-weight:700;margin-top:6px">Sua mão (${eu.mao.length})</div>
   <div class="mao">${eu.mao.map(n => cartaHTML(d, n, { mini: true, cls: n === J.sel ? 'sel' : '', attr: J.attr })).join('')}</div>
   <div class="linha"><button class="btn claro peq" id="j-reg">📖 Regras</button><button class="btn claro peq" id="j-sair">🏳 Desistir</button></div>`;
   hidratar(el); preencherCreditos(el);
-  $$('.mao .carta', el).forEach(c => c.onclick = () => { J.sel = +c.dataset.n; salvarJogo(); desenharJogo(); });
+  FX.entrada(J,el);
+  $$('.mao .carta', el).forEach(c => c.onclick = () => { FX.play('carta'); J.sel = +c.dataset.n; salvarJogo(); desenharJogo(); });
   $$('button.attr', el).forEach(b => b.onclick = () => {
     if (attrFixo && J.modo === 'ia') return toast('O atributo desta rodada já foi escolhido.');
     const a = +b.dataset.a; if (d.cards[J.sel - 1].v[a] == null && souLider) return toast('Esse atributo não tem valor nesta carta.');
-    J.attr = a; salvarJogo(); desenharJogo();
+    FX.play('atributo'); J.attr = a; salvarJogo(); desenharJogo();
   });
   $('#j-reg', el).onclick = regras;
-  $('#j-sair', el).onclick = () => { if (confirmar('Desistir desta partida?')) { JOGO.fim = { venc: null, desistiu: true, ranking: [] }; if (JOGO.modo === 'ia') { const m = memIA(d.id); m.partidas++; m.vitorias++; salvarMemIA(d.id, m); } salvarJogo(); desenharFim(); } };
+  $('#j-sair', el).onclick = () => { if (confirmar('Desistir desta partida?')) { JOGO.fim = { venc: null, desistiu: true, ranking: [] }; if (JOGO.modo === 'ia') { const m = memIA(d.id); m.partidas++; m.vitorias++; salvarMemIA(d.id, m); } salvarJogo(); desenharFim(true); } };
   $('#j-ok', el).onclick = () => confirmarRodada(el);
 }
 function confirmar(msg) { try { return window.confirm(msg); } catch (e) { return true; } }
@@ -832,6 +982,7 @@ function confirmarRodada(el) {
     jogadas.forEach(j => J.players.forEach((P, k) => { if (k !== j.p && P.mao.includes(j.n)) P.mao = P.mao.filter(x => x !== j.n); }));
   }
   const ord = jogadas.slice().sort((x, y) => (x.p === J.vez ? -1 : y.p === J.vez ? 1 : 0));
+  FX.play('jogar');
   const reg = aplicarRodada(ord, a);
   J.sel = null; J.attr = null; J.iaLid = null; salvarJogo();
   mostrarRodada(reg);
@@ -844,7 +995,7 @@ function mostrarRodada(reg) {
   const tit = emp ? 'Rodada empatada!' : euG ? 'Você ganhou a rodada!' : `${esc(J.players[reg.venc].nome)} ganhou a rodada!`;
   const em = emp ? '🤝' : euG ? '🏆' : '😭';
   const multi = reg.jogadas.length > 2;
-  const cards = reg.jogadas.map(j => `<div class="centro"><span class="etq ${j.p === reg.venc ? 'v' : emp ? '' : 'p'}">${j.p === J.eu ? 'Sua carta' : esc(J.players[j.p].nome)}${j.p === reg.venc ? ' (venceu)' : ''}</span>${cartaHTML(d, j.n, { mini: true, attr: reg.attr, marca: j.p === reg.venc ? 'ganhou' : 'perdeu' })}</div>`);
+  const cards = reg.jogadas.map(j => `<div class="centro"><span class="etq ${j.p === reg.venc ? 'v' : emp ? '' : 'p'}">${j.p === J.eu ? 'Sua carta' : esc(J.players[j.p].nome)}${j.p === reg.venc ? ' (venceu)' : ''}</span>${j.p === reg.venc ? '<span class="st-seta">⬇ Vencedora</span>' : ''}<div class="${j.p === reg.venc ? 'st-vencedora' : ''}" data-jogador="${j.p}">${cartaHTML(d, j.n, { mini: true, attr: reg.attr, marca: emp ? '' : j.p === reg.venc ? 'ganhou' : 'perdeu' })}</div></div>`);
   const st = reg.jogadas.find(j => d.cards[j.n - 1].st);
   el.innerHTML = cabecalhoJogo() + `
   <div class="res ${tipo}"><div class="emoji-g">${em}</div><div class="grande">${tit}</div></div>
@@ -857,10 +1008,11 @@ function mostrarRodada(reg) {
   <button class="btn claro peq" id="r-mao">🃏 Ver cartas restantes</button>`;
   hidratar(el);
   ir('rodada');
-  $('#r-prox', el).onclick = () => { if (JOGO.fim) desenharFim(); else { ir('jogo'); desenharJogo(); } };
+  FX.resultado(reg,J,el);
+  $('#r-prox', el).onclick = () => { if (JOGO.fim) desenharFim(true); else { ir('jogo'); desenharJogo(); } };
   $('#r-mao', el).onclick = () => { const eu = J.players[J.eu]; modal('Suas cartas', `<div class="grade">${eu.mao.map(n => cartaHTML(d, n, { mini: true })).join('') || 'Nenhuma.'}</div>`, hidratar); };
 }
-function desenharFim() {
+function desenharFim(celebrar = false) {
   const el = $('#t-fim'), J = JOGO, d = DECKS[J.deck];
   const venc = J.fim.venc, euG = venc === J.eu;
   const minhas = J.hist.filter(h => h.venc === J.eu).length;
@@ -881,6 +1033,7 @@ function desenharFim() {
   <button class="btn claro" id="f-outro">🃏 Escolher outro baralho</button>
   <button class="btn claro" id="f-ini">🏠 Voltar ao início</button>`;
   ir('fim');
+  if (celebrar) FX.final(J,el);
   $('#f-de-novo', el).onclick = () => novoJogo({ modo: J.modo, codigo: J.codigo ? String(+J.codigo + 1) : null, lugar: J.eu });
   $('#f-outro', el).onclick = () => ir('baralhos');
   $('#f-ini', el).onclick = () => ir('inicio');
@@ -896,6 +1049,13 @@ async function telaCfg() {
     <div class="campo"><label>Aprende sozinho</label><input type="checkbox" id="c-apr" ${CFG.aprende ? 'checked' : ''} style="width:26px;height:26px"></div>
     <button class="btn claro peq" id="c-zera">🧹 Apagar o que o celular aprendeu</button>
   </div>
+  <div class="painel"><h3>🔊 Sons e animações</h3>
+    <div class="campo"><label for="c-sons">Sons do jogo</label><input type="checkbox" id="c-sons" ${CFG.sons !== false ? 'checked' : ''} style="width:26px;height:26px"></div>
+    <div class="campo"><label for="c-volume">Volume: <b id="c-volume-v">${CFG.volume}%</b></label><input type="range" min="0" max="100" id="c-volume" value="${CFG.volume}"></div>
+    <div class="campo"><label for="c-anim">Animações da rodada e confetes</label><input type="checkbox" id="c-anim" ${CFG.animacoes !== false ? 'checked' : ''} style="width:26px;height:26px"></div>
+    <div class="campo"><label for="c-fx-nome">Efeito para testar</label><select id="c-fx-nome" style="width:55%">${[['toque','Toque'],['carta','Carta'],['atributo','Atributo'],['rodada','Entrada da rodada'],['jogar','Jogar'],['ganhou','Vitória da rodada'],['perdeu','Derrota da rodada'],['empate','Empate'],['finalGanhou','Vitória da partida'],['finalPerdeu','Derrota da partida'],['finalEmpate','Partida empatada']].map(([v,n])=>`<option value="${v}" ${v==='ganhou'?'selected':''}>${n}</option>`).join('')}</select></div>
+    <button class="btn verde peq" id="c-fx-test">▶ Testar som e confete</button><div id="c-fx-alvo" class="painel centro st-fx-anchor" style="margin:8px 0;padding:10px">🃏 Carta de teste</div><p id="c-fx-status" class="pequeno" role="status">Toque para liberar o áudio no navegador. Funciona sem internet.</p>
+  </div>
   <div class="painel"><h3>🔗 Link para baixar o jogo (botão QR)</h3>
     <p class="sub">Coloque aqui o link do GitHub onde o site vai ficar. O botão ▦ no topo mostra o QR Code dele.</p>
     <input class="busca" id="c-link" value="${esc(CFG.link)}">
@@ -905,6 +1065,10 @@ async function telaCfg() {
   <div class="painel"><h3>🖼️ Coletor de imagens</h3><p class="sub">Pesquise e escolha fotos para as cartas sem imagem, ou troque qualquer imagem.</p>
     <button class="btn azul peq" id="c-col">Abrir coletor</button></div>
   <div class="painel"><h3>ℹ️ Sobre</h3><p class="pequeno">${NOME_JOGO}, projeto gratuito de fã. Baralhos de carros, aviões, foguetes, dinossauros, animais, tanques, arranha-céus, megacidades, sistemas planetários, esportes radicais, futebol e tênis vêm do projeto trump-cards (licença MIT), com fotos do Wikimedia Commons creditadas em cada carta. Dados do LoL: Data Dragon da Riot Games (política de fãs). Dados eleitorais de 2012: dados abertos do TSE via projeto transparencia/super-trunfo. Leitor de QR: qrcode-generator (MIT). Fonte Lilita One (OFL).</p></div>`;
+  $('#c-sons',el).onchange=e=>{CFG.sons=e.target.checked;salvarCfg();FX.ajustar();if(CFG.sons)FX.play('toque');};
+  $('#c-volume',el).oninput=e=>{CFG.volume=+e.target.value;$('#c-volume-v',el).textContent=CFG.volume+'%';salvarCfg();FX.ajustar();};
+  $('#c-anim',el).onchange=e=>{CFG.animacoes=e.target.checked;salvarCfg();if(!CFG.animacoes)FX.limpar();};
+  $('#c-fx-test',el).onclick=async()=>{const n=$('#c-fx-nome',el).value;const p=FX.play(n);const c=(n==='ganhou'||n==='finalGanhou')?FX.confete($('#c-fx-alvo',el)):false;const ok=await p;const status=$('#c-fx-status',el);if(status)status.textContent=(ok?'Áudio iniciado ('+FX.fonte()+'). Confirme se ouviu.':CFG.sons===false||+CFG.volume===0?'Som desativado ou volume zero.':'Áudio não iniciado: confira o volume, modo silencioso e permissões do navegador e toque novamente.')+(c?' Confete disparado.':'');};
   $('#c-nome', el).oninput = e => { CFG.nomes[0] = e.target.value; salvarCfg(); };
   $('#c-qi', el).oninput = e => { CFG.qi = +e.target.value; if (CFG.qiTeto < CFG.qi) CFG.qiTeto = CFG.qi; $('#c-qiv', el).textContent = CFG.qi; salvarCfg(); };
   $('#c-apr', el).onchange = e => { CFG.aprende = e.target.checked; salvarCfg(); };
@@ -1138,7 +1302,7 @@ async function exportarZip(d) {
 
 /* ---------------- inicio ---------------- */
 (async () => {
-  if (online() && 'serviceWorker' in navigator && !$('#st-pack')) { try { navigator.serviceWorker.register('sw.js'); } catch (e) { } }
+  if ('serviceWorker' in navigator && location.protocol !== 'file:' && !$('#st-pack')) { try { navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).catch(()=>{}); } catch (e) { } }
   await iniciarCatalogo();
   if (JOGO && !DECKS[JOGO.deck]) { try { await carregarDeck(JOGO.deck); } catch (e) { JOGO = null; } }
   ir('inicio');

@@ -61,3 +61,12 @@ Atenção: imagens de personagens da Marvel, DC, Gravity Falls e de jogos têm d
 ## Para quem programa
 
 O código-fonte está em um arquivo só (`index.html`). Os baralhos ficam em `decks/<id>.js` no formato `STDeck({...})`.
+
+## Atualização de efeitos — 11/12/2026 (v2)
+- Som local sintetizado para toque, carta, atributo, entrada de rodada, jogada, vitória, derrota e empate; fanfarra na vitória final.
+- O primeiro toque/clique libera o áudio quando permitido pelo navegador. Sem CDN; alternativa HTMLAudio/WAV local se WebAudio falhar.
+- Confete na carta do jogador deste aparelho quando ele vence, inclusive no modo amigos; seta e destaque identificam a vencedora em todos os resultados. Vitória final celebra no painel de resultado. Sem confete na derrota ou no empate.
+- Em Configurações > Sons e animações: controle de volume, chave de sons, chave de animações e teste de cada efeito. O teste informa início do áudio, mas ouvir depende do aparelho, navegador e volume.
+- Em modo de movimento reduzido, a celebração é estática. Os efeitos são locais e não alteram as regras nem os dados salvos.
+- Para atualizar um aplicativo instalado, abra o jogo com internet e recarregue depois que a nova versão carregar. Não limpe os dados do site: isso pode apagar os baralhos baixados. O service worker migra os baralhos do cache anterior.
+- Teste automatizado: `node testes/efeitos.test.js`. A confirmação em Android/iOS/Windows físicos continua necessária.
