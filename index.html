@@ -216,6 +216,42 @@ a{color:var(--roxo2)}
 @media(prefers-reduced-motion:reduce){.st-rodada-intro,.st-mao-entra .carta,.st-jogada .carta,.st-vencedora .attr.ganhou{animation:none}.st-confete i{animation:none;opacity:1;transform:translate(var(--x),var(--y))}}
 
 </style>
+
+<style id="st-abertura-css">
+/* Abertura independente do motor, autocontida para exportação offline. */
+#st-abertura{position:fixed;inset:0;z-index:2147483000;overflow:hidden;isolation:isolate;color:#fff;background:radial-gradient(ellipse at 50% 42%,#7134bc 0%,#311274 38%,#15082f 74%,#08051a 100%);opacity:1;transition:opacity .55s ease;display:grid;place-items:center;touch-action:manipulation}
+#st-abertura.st-ab-saindo{opacity:0;pointer-events:none}
+#st-abertura .st-ab-cena{position:absolute;inset:0;display:grid;place-items:center;perspective:1000px;pointer-events:none}
+#st-abertura .st-ab-aro{position:absolute;left:50%;top:43%;width:min(74vw,65vh,480px);aspect-ratio:1;transform:translate(-50%,-50%) scale(.55);border:1px solid #ffda7655;border-radius:50%;box-shadow:0 0 60px #c297ff44,inset 0 0 40px #ffb84318;opacity:0;animation:st-ab-aro 2.2s 1.1s ease-out both}
+#st-abertura .st-ab-aro:before,#st-abertura .st-ab-aro:after{content:"";position:absolute;inset:8%;border-radius:50%;border:1px dashed #ffd98766}
+#st-abertura .st-ab-aro:after{inset:-8%;border:1px solid #a986ff44}
+#st-abertura .st-ab-raios{position:absolute;inset:-40%;background:conic-gradient(from 20deg at 50% 46%,transparent 0deg,#c19aff16 12deg,transparent 24deg,#ffd56b12 42deg,transparent 58deg);background-size:100% 100%;opacity:0;animation:st-ab-luz 2s 1.4s both}
+#st-abertura .st-ab-carta{position:absolute;left:50%;top:43%;width:clamp(60px,16vmin,126px);aspect-ratio:5/7;transform-origin:50% 90%;border-radius:11%;padding:5px;box-sizing:border-box;border:2px solid #ffe49a;background:linear-gradient(145deg,#fff4bd,#b87c25 33%,#ffd56a 63%,#86501c);box-shadow:0 7px 18px #08031a99;opacity:0;animation:st-ab-voo 3.25s var(--d) cubic-bezier(.22,.7,.22,1) both}
+#st-abertura .st-ab-verso{height:100%;border-radius:8%;display:grid;place-items:center;position:relative;overflow:hidden;background:repeating-linear-gradient(45deg,#ffffff08 0 2px,transparent 2px 13px),linear-gradient(140deg,#8251e6,#311477 55%,#170b3a);border:1px solid #fff1a077;color:#ffe69b}
+#st-abertura .st-ab-verso:before{content:"";position:absolute;width:65%;aspect-ratio:1;border:1px solid #ffd67a99;transform:rotate(45deg);border-radius:12%}
+#st-abertura .st-ab-verso b{font-family:var(--titulo);font-size:clamp(19px,4.5vmin,38px);text-shadow:0 2px 5px #160b3f;z-index:1}
+#st-abertura .st-ab-verso small{position:absolute;bottom:8%;font-size:clamp(7px,1.4vmin,11px);letter-spacing:.14em;font-weight:800}
+#st-abertura .st-ab-carta.st-ab-destaque{z-index:2;background:linear-gradient(140deg,#fff7ce,#ffbc36,#ffec9b)}
+#st-abertura .st-ab-destaque .st-ab-verso{background:linear-gradient(140deg,#ac294f,#611c78,#30156b)}
+#st-abertura .st-ab-faisca{position:absolute;left:var(--px);top:var(--py);width:var(--size);height:var(--size);border-radius:50%;background:#ffe7a0;box-shadow:0 0 9px #ffd777;opacity:0;animation:st-ab-faisca 2.8s var(--pd) ease-out both}
+#st-abertura .st-ab-marca{position:absolute;z-index:3;top:62%;left:50%;width:95%;transform:translate(-50%,0);text-align:center;opacity:0;animation:st-ab-marca .95s 2.55s cubic-bezier(.2,.75,.2,1) both}
+#st-abertura .st-ab-marca .l1{font-size:clamp(26px,6.2vmin,54px)}
+#st-abertura .st-ab-marca .l2{font-size:clamp(42px,10vmin,88px)}
+#st-abertura .st-ab-marca .l3{font-size:clamp(10px,2.3vmin,17px)}
+#st-abertura .st-ab-frase{margin:13px 0 0;font-size:clamp(10px,2.5vmin,15px);letter-spacing:.12em;color:#f1dcff;font-weight:700}
+#st-abertura .st-ab-rodape{position:absolute;z-index:4;bottom:max(16px,env(safe-area-inset-bottom));left:0;width:100%;text-align:center;padding:0 12px;box-sizing:border-box}
+#st-abertura .st-ab-estado{font-size:12px;color:#f1dcff;margin:0 0 7px}
+#st-abertura .st-ab-pular{color:#fff;background:#29144b;border:1px solid #dfc5ff88;border-radius:99px;padding:9px 18px;min-height:44px;font-weight:700}
+#st-abertura .st-ab-pular:focus-visible{outline:2px solid #ffe082;outline-offset:3px}
+@keyframes st-ab-voo{0%{opacity:0;transform:translate(calc(-50% + var(--sx)),calc(-50% + var(--sy))) rotate(var(--spin)) rotateY(80deg) scale(.45)}15%{opacity:1}40%{opacity:1;transform:translate(calc(-50% + var(--mx)),calc(-50% - 9vh)) rotate(var(--turn)) rotateY(-35deg) scale(1.1)}65%{opacity:1;transform:translate(-50%,-50%) rotate(0deg) scale(.92)}100%{opacity:1;transform:translate(calc(-50% + var(--fx)),calc(-50% + var(--fy))) rotate(var(--fan)) scale(1)}}
+@keyframes st-ab-aro{to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes st-ab-luz{to{opacity:1;transform:rotate(15deg)}}
+@keyframes st-ab-faisca{0%{opacity:0;transform:translate(0,0) scale(.4)}30%{opacity:.85}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.2)}}
+@keyframes st-ab-marca{from{opacity:0;transform:translate(-50%,16px) scale(.82)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@media(max-height:440px){#st-abertura .st-ab-carta{top:38%;width:clamp(45px,17vmin,80px)}#st-abertura .st-ab-aro{top:38%}#st-abertura .st-ab-marca{top:52%}#st-abertura .st-ab-frase{margin-top:5px}#st-abertura .st-ab-rodape{bottom:max(4px,env(safe-area-inset-bottom))}#st-abertura .st-ab-pular{min-height:34px;padding:5px 16px}}
+@media(prefers-reduced-motion:reduce){#st-abertura,#st-abertura *{animation:none!important;transition:none!important}#st-abertura .st-ab-carta{opacity:1;transform:translate(calc(-50% + var(--fx)),calc(-50% + var(--fy))) rotate(var(--fan))}#st-abertura .st-ab-aro{opacity:1;transform:translate(-50%,-50%)}#st-abertura .st-ab-marca{opacity:1}#st-abertura .st-ab-faisca{display:none}}
+</style>
+
 </head>
 <body>
 <div class="app" id="app">
@@ -1052,7 +1088,7 @@ async function telaCfg() {
   <div class="painel"><h3>🔊 Sons e animações</h3>
     <div class="campo"><label for="c-sons">Sons do jogo</label><input type="checkbox" id="c-sons" ${CFG.sons !== false ? 'checked' : ''} style="width:26px;height:26px"></div>
     <div class="campo"><label for="c-volume">Volume: <b id="c-volume-v">${CFG.volume}%</b></label><input type="range" min="0" max="100" id="c-volume" value="${CFG.volume}"></div>
-    <div class="campo"><label for="c-anim">Animações da rodada e confetes</label><input type="checkbox" id="c-anim" ${CFG.animacoes !== false ? 'checked' : ''} style="width:26px;height:26px"></div>
+    <div class="campo"><label for="c-anim">Animações da abertura, rodada e confetes</label><input type="checkbox" id="c-anim" ${CFG.animacoes !== false ? 'checked' : ''} style="width:26px;height:26px"></div>
     <div class="campo"><label for="c-fx-nome">Efeito para testar</label><select id="c-fx-nome" style="width:55%">${[['toque','Toque'],['carta','Carta'],['atributo','Atributo'],['rodada','Entrada da rodada'],['jogar','Jogar'],['ganhou','Vitória da rodada'],['perdeu','Derrota da rodada'],['empate','Empate'],['finalGanhou','Vitória da partida'],['finalPerdeu','Derrota da partida'],['finalEmpate','Partida empatada']].map(([v,n])=>`<option value="${v}" ${v==='ganhou'?'selected':''}>${n}</option>`).join('')}</select></div>
     <button class="btn verde peq" id="c-fx-test">▶ Testar som e confete</button><div id="c-fx-alvo" class="painel centro st-fx-anchor" style="margin:8px 0;padding:10px">🃏 Carta de teste</div><p id="c-fx-status" class="pequeno" role="status">Toque para liberar o áudio no navegador. Funciona sem internet.</p>
   </div>
@@ -1300,12 +1336,73 @@ async function exportarZip(d) {
   await enviarArquivo(`imagens_${d.id}.zip`, zip(files), 'application/zip');
 }
 
+
+/* ---------------- abertura cinematográfica ---------------- */
+function abrirAberturaST() {
+  if (CFG.animacoes === false || /[?&]sem_abertura=1(?:&|$)/.test(location.search) || document.getElementById('st-abertura')) return () => {};
+  const reduz = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const el = document.createElement('div');
+  el.id = 'st-abertura';
+  el.setAttribute('role','dialog');
+  el.setAttribute('aria-modal','true');
+  el.setAttribute('aria-label','Abertura Super Trunfo Offline');
+  const cartas = Array.from({length:13}, (_, i) => {
+    const lado = i % 2 ? 1 : -1;
+    const n = i === 12 ? 0 : (i % 2 ? 1 : -1) * (6 - Math.floor(i / 2));
+    const destaque = i === 12;
+    return '<div class="st-ab-carta'+(destaque?' st-ab-destaque':'')+'" style="--d:'+ (i*0.085).toFixed(3) +'s;--sx:'+lado*(68+i%3*12)+'vw;--sy:'+(-36+(i*17)%72)+'vh;--spin:'+lado*(420+i*37)+'deg;--mx:'+lado*13+'vw;--turn:'+lado*40+'deg;--fx:'+n*3.2+'vmin;--fy:'+Math.abs(n)*.65+'vmin;--fan:'+n*10+'deg"><div class="st-ab-verso"><b>'+(destaque?'★':'ST')+'</b><small>'+(destaque?'TRUNFO':'OFFLINE')+'</small></div></div>';
+  }).join('');
+  const faiscas = reduz ? '' : Array.from({length:40}, (_,i) => {
+    const a=i*2.39996, r=9+(i%7)*4;
+    return '<i class="st-ab-faisca" style="--px:'+(50+Math.cos(a)*r).toFixed(1)+'%;--py:'+(43+Math.sin(a)*r*.7).toFixed(1)+'%;--dx:'+(Math.cos(a)*15).toFixed(1)+'vmin;--dy:'+(Math.sin(a)*15).toFixed(1)+'vmin;--size:'+(2+i%3)+'px;--pd:'+(0.2+(i%11)*.18).toFixed(2)+'s"></i>';
+  }).join('');
+  el.innerHTML = '<div class="st-ab-cena" aria-hidden="true"><div class="st-ab-raios"></div><div class="st-ab-aro"></div>'+faiscas+cartas+'</div><div class="st-ab-marca" aria-hidden="true"><div class="logo grande"><div class="l1">SUPER</div><div class="l2">TRUNFO</div><div class="l3">★ OFFLINE ★</div></div><p class="st-ab-frase">COMPARE • DESAFIE • CONQUISTE</p></div><div class="st-ab-rodape"><p class="st-ab-estado" role="status">Preparando o jogo…</p><button class="st-ab-pular" type="button">Pular abertura ›</button></div>';
+  const app = document.getElementById('app');
+  const inertAntes = app && app.hasAttribute('inert');
+  const focoAntes = document.activeElement;
+  const inicio = performance.now();
+  let encerrada = false, timerFim, timerLimite;
+  const pular = el.querySelector('.st-ab-pular');
+  function tecla(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechar(); }
+    if (e.key === 'Tab') { e.preventDefault(); pular.focus(); }
+  }
+  function fechar() {
+    if (encerrada) return;
+    encerrada = true;
+    clearTimeout(timerFim); clearTimeout(timerLimite);
+    document.removeEventListener('keydown',tecla,true);
+    if (app && !inertAntes) app.removeAttribute('inert');
+    if (el.contains(document.activeElement)) {
+      pular.blur();
+      if (focoAntes && focoAntes !== document.body && focoAntes.isConnected) focoAntes.focus();
+    }
+    el.classList.add('st-ab-saindo');
+    el.setAttribute('aria-hidden','true');
+    if (reduz) el.remove(); else setTimeout(() => el.remove(),560);
+  }
+  pular.addEventListener('click',fechar);
+  document.addEventListener('keydown',tecla,true);
+  if (app) app.setAttribute('inert','');
+  document.body.appendChild(el);
+  pular.focus({preventScroll:true});
+  // A abertura nunca retém o menu indefinidamente, mesmo com catálogo lento.
+  timerLimite = setTimeout(fechar, reduz ? 1300 : 7800);
+  return function pronta() {
+    if (encerrada) return;
+    el.querySelector('.st-ab-estado').textContent = 'Tudo pronto para jogar!';
+    timerFim = setTimeout(fechar,Math.max(0,(reduz ? 700 : 4900)-(performance.now()-inicio)));
+  };
+}
+
 /* ---------------- inicio ---------------- */
 (async () => {
+  const aberturaPronta = abrirAberturaST();
   if ('serviceWorker' in navigator && location.protocol !== 'file:' && !$('#st-pack')) { try { navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).catch(()=>{}); } catch (e) { } }
   await iniciarCatalogo();
   if (JOGO && !DECKS[JOGO.deck]) { try { await carregarDeck(JOGO.deck); } catch (e) { JOGO = null; } }
   ir('inicio');
+  aberturaPronta();
 })();
 </script>
 </body>
