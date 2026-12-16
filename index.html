@@ -1232,7 +1232,7 @@ async function telaColetor() {
     <p class="sub">Escolha o baralho, toque em <b>Pesquisar</b> numa carta e selecione a foto que preferir. As imagens escolhidas ficam no seu aparelho e vão junto quando você compartilha. Depois, <b>Baixar ZIP</b> salva todas com a lista de fontes e licenças.</p>
     <div class="campo"><label>Baralho</label><select id="k-deck" style="width:60%">${opts}</select></div>
     <div class="alternar"><button data-f="sem" class="${COLETOR.filtro === 'sem' ? 'sel' : ''}">Sem foto</button><button data-f="todas" class="${COLETOR.filtro === 'todas' ? 'sel' : ''}">Todas as cartas</button></div>
-    <div class="linha" style="margin-top:8px"><button class="btn verde peq" id="k-auto">⚡ Buscar automático (Wikipédia)</button><button class="btn claro peq" id="k-zip">⬇ Baixar ZIP</button></div>
+    <div class="linha" style="margin-top:8px"><button class="btn verde peq" id="k-auto">⚡ Buscar automático (fontes conhecidas)</button><button class="btn claro peq" id="k-zip">⬇ Baixar ZIP</button></div>
     <div class="progresso oculto" id="k-pg"><i></i></div>
   </div><div class="painel" id="k-lista" style="padding:6px">Carregando…</div>`;
   $('#k-deck', el).onchange = e => { COLETOR.deck = e.target.value; telaColetor(); };
@@ -1248,19 +1248,118 @@ async function telaColetor() {
   $('#k-auto', el).onclick = async () => {
     const pg = $('#k-pg', el); pg.classList.remove('oculto'); let k = 0, ok = 0;
     for (const c of L) {
-      try { const f = await fonteImagem(c) || (await resolverWiki(c.nome)); const blob = await baixarBlob(f.url); await DB.put('imgs', d.id + '/' + c.n, { blob, cred: f.cred, lic: f.lic, src: f.pagina || f.url }); delete urlCache[d.id + '/' + c.n]; ok++; } catch (e) { }
+      try {
+        const key = d.id + '/' + c.n;
+        if (!PesquisaFotos.protectedImage(c, await DB.get('imgs', key))) {
+          // Sem adivinhar o título de cartas sem referência conhecida.
+          const f = await fonteImagem(c);
+          if (f) {
+            const blob = await baixarBlob(f.url);
+            if (blob.size && blob.type.startsWith('image/') && !PesquisaFotos.protectedImage(c, await DB.get('imgs', key))) {
+              await DB.put('imgs', key, { blob, cred: f.cred, lic: f.lic, src: f.pagina || f.url }); delete urlCache[key]; ok++;
+            }
+          }
+        }
+      } catch (e) { }
       pg.firstElementChild.style.width = (++k / L.length * 100) + '%';
     }
     toast(`${ok} de ${L.length} imagens encontradas`); telaColetor();
   };
   $('#k-zip', el).onclick = () => exportarZip(d);
 }
+/* Pesquisa contextual: módulo local, sem dependências; só o coletor o utiliza. */
+const PesquisaFotos = (() => {
+  const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const has = (s,t) => !!t && (' '+s+' ').includes(' '+t+' ');
+  const context = {marvel:'Marvel Comics',dc:'DC Comics',arcane:'Arcane League of Legends',lol:'League of Legends',gravityfalls:'Gravity Falls',games:'video game'};
+  const aliases = {
+    marvel:{'feiticeira escarlate':'Scarlet Witch|Wanda Maximoff','visao':'Vision|The Vision','homem formiga':'Ant-Man','senhor das estrelas':'Star-Lord|Peter Quill','rocket':'Rocket Raccoon','doutor destino':'Doctor Doom','tempestade':'Storm|Ororo Munroe','wolverine':'Logan','hulk':'Incredible Hulk|Bruce Banner','homem aranha':'Spider-Man','homem de ferro':'Iron Man','capitao america':'Captain America','viuva negra':'Black Widow','pantera negra':'Black Panther','gaviao arqueiro':'Hawkeye','doutor estranho':'Doctor Strange','capita marvel':'Captain Marvel','demolidor':'Daredevil','justiceiro':'Punisher','surfista prateado':'Silver Surfer','ciclope':'Cyclops','mistica':'Mystique','mercurio':'Quicksilver'},
+    dc:{'mulher maravilha':'Wonder Woman','lanterna verde':'Green Lantern','ciborgue':'Cyborg','arlequina':'Harley Quinn','coringa':'Joker','mulher gato':'Catwoman','arqueiro verde':'Green Arrow','asa noturna':'Nightwing','cacador de marte':'Martian Manhunter','pinguim':'Penguin'}
+  };
+  const negatives={marvel:{hulk:'roller coaster|montanha russa|theme park|amusement ride',tempestade:'weather forecast|hurricane|cyclone|meteorology',wolverine:'gulo gulo|mustelid|wildlife',visao:'eye test|eyesight|computer vision',rocket:'launch vehicle|spacecraft|rocket engine|missile',venom:'snake venom|toxin|poison',groot:'groot river'},dc:{flash:'flash photography|camera flash|adobe flash',coringa:'playing card|baralho'}};
+  const ambiguous = new Set(['hulk','storm','tempestade','vision','visao','rocket','venom','wolverine','flash','loki','thor','joker','coringa','vi','jinx','robin','penguin','pinguim','cyclops','ciclope','logan','groot']);
+  const cache=new Map(), memory=new Map();
+  const clean = s => String(s||'').replace(/<[^>]*>/g,' ').trim();
+  const key = (d,c) => 'st-foto-consulta-v1:'+d.id+'/'+c.n;
+  const unique = a => [...new Set(a.filter(Boolean))];
+  const wiki = c => (c.img||'').startsWith('wiki:') ? c.img.slice(5).replace(/_/g,' ') : '';
+  const names = (d,c) => unique([c.nome,...(aliases[d.id]?.[norm(c.nome)]||'').split('|'),wiki(c).replace(/\s*\([^)]*\)\s*$/,'')].map(norm));
+  const queries = (d,c,term) => {
+    const ctx=context[d.id]||'';
+    const first=String(term||'').trim()||wiki(c)||c.nome;
+    const alt=(aliases[d.id]?.[norm(c.nome)]||'').split('|')[0]||wiki(c)||c.nome;
+    let saved=memory.get(key(d,c));
+    try{saved=saved||localStorage.getItem(key(d,c));}catch(e){}
+    const contextual = s => [s,ctx && !has(norm(s),norm(ctx))?ctx:''].filter(Boolean).join(' ');
+    const initial=contextual(first);
+    return unique([initial,contextual(saved||alt+(alt===c.nome&&!ctx&&c.sub?' '+c.sub:''))]).slice(0,2);
+  };
+  const validUrl = s => typeof s==='string' && /^https?:\/\/[^\s<>"']+$/i.test(s);
+  const licenseOK = s => /^https?:\/\/(?:www\.)?creativecommons\.org\/(?:licenses\/by(?:-sa)?\/[0-9.]+|publicdomain\/(?:zero|mark)\/[0-9.]+)\/?(?:[?#].*)?$/i.test(s||'');
+  function rank(d,c,items) {
+    const ns=names(d,c), ctx=context[d.id]||'', neg=(negatives[d.id]?.[norm(c.nome)]||'').split('|').map(norm).filter(Boolean);
+    const seen=new Set(), out=[];
+    for(const o of items) {
+      if(!validUrl(o.url)||!validUrl(o.thumb))continue;
+      const title=norm(o.title), desc=norm(o.description), all=title+' '+desc;
+      if(neg.some(n=>has(all,n)))continue;
+      const exact=ns.some(n=>has(title,n)), identity=exact||ns.some(n=>has(desc,n));
+      const contextWords=d.id==='marvel'?['marvel','x men','avengers']:d.id==='dc'?['dc comics','dc universe','justice league']:d.id==='arcane'||d.id==='lol'?['arcane','league of legends']:ctx?[norm(ctx)]:[];
+      const inContext=contextWords.some(n=>has(all,n));
+      const strongName=ns.some(n=>has(title,n)&&n.includes(' ')&&!ambiguous.has(n));
+      const unclear=ns.some(n=>ambiguous.has(n)||n.length<4);
+      const licensed=licenseOK(o.lic);
+      const high=exact && (!ctx || inContext || strongName) && (!unclear || inContext || strongName) && licensed;
+      const w=Number(o.width)||0,h=Number(o.height)||0;
+      const score=(exact?100:identity?55:0)+(inContext?25:0)+(licensed?12:0)+(w>=480&&h>=320?8:0)+(w&&h&&w/h>=0.55&&w/h<=2?4:0);
+      const canonical=(o.url||'').split(/[?#]/)[0].replace(/\/thumb\//,'/').replace(/\/\d+px-[^/]+$/,'');
+      const source=o.src&&validUrl(o.src)?o.src.split(/[?#]/)[0]:canonical;
+      if(seen.has(canonical)||seen.has(source))continue;
+      seen.add(canonical);seen.add(source);
+      out.push({...o,score,high,licensed});
+    }
+    return out.sort((a,b)=>Number(b.high)-Number(a.high)||b.score-a.score).slice(0,30);
+  }
+  async function json(url,request) {
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),8000);
+    try {const r=await request(url,{signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.json();}
+    finally{clearTimeout(timer);}
+  }
+  async function providers(q,request) {
+    const a=async()=>{const j=await json('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=18&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=480',request);
+      return Object.values(j.query?.pages||{}).map(p=>{const i=p.imageinfo?.[0]||{},m=i.extmetadata||{};return {thumb:i.thumburl,url:i.thumburl,src:i.descriptionurl,title:p.title,description:clean(m.ImageDescription?.value),width:i.width,height:i.height,cred:clean(m.Artist?.value||'Autor desconhecido')+', '+clean(m.LicenseShortName?.value)+', via Wikimedia Commons',lic:m.LicenseUrl?.value||'',query:q};});};
+    const b=async()=>{const j=await json('https://api.openverse.org/v1/images/?page_size=12&q='+encodeURIComponent(q),request);
+      return (j.results||[]).map(r=>({thumb:r.thumbnail||r.url,url:r.url,src:r.foreign_landing_url,title:r.title,description:r.description,width:r.width,height:r.height,cred:(r.creator||'Autor desconhecido')+', '+(r.license||'').toUpperCase()+' '+(r.license_version||'')+', via Openverse',lic:r.license_url||'',query:q}));};
+    const r=await Promise.allSettled([a(),b()]);return r.flatMap(x=>x.status==='fulfilled'?x.value:[]);
+  }
+  async function search(d,c,term,request=fetch) {
+    const qs=queries(d,c,term), k=JSON.stringify([d.id,c.n,qs]), hit=cache.get(k);
+    if(hit&&Date.now()-hit.at<300000)return hit.items;
+    let items=[];
+    for(const q of qs){items=items.concat(await providers(q,request));if(rank(d,c,items).some(x=>x.high))break;}
+    const result=rank(d,c,items);
+    if(result.length){if(cache.size>=40)cache.delete(cache.keys().next().value);cache.set(k,{at:Date.now(),items:result});}
+    return result;
+  }
+  function remember(d,c,o){if(!o.high||!o.query)return;memory.set(key(d,c),o.query);try{localStorage.setItem(key(d,c),o.query);}catch(e){}}
+  const protectedImage=(c,r)=>!!(r||/^(decks\/|data:)/.test(c.img||''));
+  async function duplicate(blob,records) {
+    if(!blob||!blob.size)return false;
+    const same=records.filter(r=>r?.blob?.size===blob.size);
+    if(!same.length)return false;
+    const a=new Uint8Array(await blob.arrayBuffer());
+    for(const r of same){const b=new Uint8Array(await r.blob.arrayBuffer());if(a.every((v,i)=>v===b[i]))return true;}
+    return false;
+  }
+  return {norm,queries,rank,search,remember,protectedImage,duplicate,licenseOK};
+})();
+
 async function pesquisarImagem(d, c) {
   const termo = (c.img && c.img.startsWith('wiki:')) ? c.img.slice(5) : c.nome + (d.id === 'cefalopodes' && c.sub ? ' ' + c.sub : '');
   modal('🔎 ' + c.nome, `
     <input class="busca" id="p-q" value="${esc(termo)}">
     <div class="linha"><button class="btn azul peq" id="p-go">Pesquisar</button></div>
-    <p class="pequeno">Fotos livres do Wikimedia Commons e do Openverse (com crédito e licença). Toque numa foto para usar.</p>
+    <p class="pequeno">Wikimedia Commons e Openverse: resultados ordenados pelo nome e contexto da carta. A confiança é textual, não visual. Confira a imagem e a licença antes de usar.</p>
     <div class="cands" id="p-res"></div>
     <h3>Outras opções</h3>
     <div class="linha"><a class="btn claro peq" id="p-google" target="_blank" rel="noopener">Google Imagens ↗</a><a class="btn claro peq" id="p-bing" target="_blank" rel="noopener">Bing ↗</a></div>
@@ -1271,24 +1370,33 @@ async function pesquisarImagem(d, c) {
     const atual = () => $('#p-q', box).value.trim();
     const links = () => { $('#p-google', box).href = 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(atual()); $('#p-bing', box).href = 'https://www.bing.com/images/search?q=' + encodeURIComponent(atual()); };
     const salvar = async (rec) => { await DB.put('imgs', d.id + '/' + c.n, rec); delete urlCache[d.id + '/' + c.n]; toast('✓ Imagem salva'); fecharModal(); if (TELA === 'coletor') telaColetor(); };
+    let buscaId = 0, salvando = false;
     const buscar = async () => {
-      links(); const res = $('#p-res', box); res.innerHTML = '<p class="pequeno">Pesquisando…</p>';
-      const out = [];
-      try {
-        const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=18&gsrsearch=' + encodeURIComponent(atual() + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=480';
-        const j = await (await fetch(u)).json();
-        Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index).forEach(p => { const ii = p.imageinfo?.[0]; if (!ii) return; const md = ii.extmetadata || {}; const tx = s => (s || '').replace(/<[^>]+>/g, '').trim();
-          out.push({ thumb: ii.thumburl, url: ii.thumburl, cred: `${tx(md.Artist?.value) || 'Autor desconhecido'}, ${tx(md.LicenseShortName?.value)}, via Wikimedia Commons`, lic: md.LicenseUrl?.value || '', src: ii.descriptionurl }); });
-      } catch (e) { }
-      try {
-        const j = await (await fetch('https://api.openverse.org/v1/images/?page_size=12&q=' + encodeURIComponent(atual()))).json();
-        (j.results || []).forEach(r => out.push({ thumb: r.thumbnail || r.url, url: r.url, cred: `${r.creator || 'Autor desconhecido'}, ${(r.license || '').toUpperCase()} ${r.license_version || ''}, via Openverse`, lic: r.license_url || '', src: r.foreign_landing_url }));
-      } catch (e) { }
-      res.innerHTML = out.length ? out.map((o, i) => `<button data-i="${i}"><img loading="lazy" src="${esc(o.thumb)}" alt=""><small>${esc(o.cred.slice(0, 60))}</small></button>`).join('') : '<p class="pequeno">Nada encontrado (ou sem internet). Tente outro termo, em inglês costuma achar mais.</p>';
+      const id = ++buscaId; links(); const res = $('#p-res', box); res.innerHTML = '<p class="pequeno">Pesquisando…</p>';
+      let out = [];
+      try { out = await PesquisaFotos.search(d, c, atual()); } catch (e) { }
+      if (id !== buscaId) return;
+      res.innerHTML = out.length ? out.map((o, i) => `<button data-i="${i}"><img loading="lazy" src="${esc(o.thumb)}" alt=""><small>${o.high ? 'Nome/contexto compatíveis' : 'Conferir identidade'} · ${o.licensed ? 'licença indicada' : 'licença não confirmada'}<br>${esc(o.cred.slice(0, 80))}</small></button>`).join('') : '<p class="pequeno">Nada encontrado (ou sem internet). Tente outro termo, em inglês costuma achar mais.</p>';
       $$('button', res).forEach(b => b.onclick = async () => {
-        const o = out[+b.dataset.i]; b.classList.add('sel');
-        try { const blob = await baixarBlob(o.url); await salvar({ blob, cred: o.cred, lic: o.lic, src: o.src }); }
-        catch (e) { await salvar({ url: o.url, cred: o.cred, lic: o.lic, src: o.src }); }
+        if (salvando || id !== buscaId) return;
+        const o = out[+b.dataset.i];
+        if (!o.high && !confirm('A identidade ou a licença desta imagem não foi confirmada pelos metadados. Você conferiu a imagem e tem direito de usá-la?')) return;
+        salvando = true; b.disabled = true;
+        try {
+          const blob = await baixarBlob(o.url);
+          if (!blob.size || !blob.type.startsWith('image/')) throw Error('imagem inválida');
+          const records = [];
+          for (const other of d.cards) if (other.n !== c.n) {
+            const r = await DB.get('imgs', d.id + '/' + other.n).catch(() => null);
+            if (r?.blob?.size === blob.size) records.push(r);
+          }
+          if (await PesquisaFotos.duplicate(blob, records) && !confirm('Esta mesma imagem já foi salva em outra carta deste baralho. Usar mesmo assim?')) return;
+          if (id !== buscaId) return;
+          if (PesquisaFotos.protectedImage(c, await DB.get('imgs', d.id + '/' + c.n)) && !confirm('Substituir a imagem existente desta carta?')) return;
+          await salvar({ blob, cred: o.cred, lic: o.lic, src: o.src });
+          PesquisaFotos.remember(d,c,o);
+        } catch (e) { toast('Não consegui guardar a imagem offline. A imagem anterior foi preservada.'); }
+        finally { salvando = false; b.disabled = false; }
       });
     };
     $('#p-go', box).onclick = buscar; $('#p-q', box).onkeydown = e => { if (e.key === 'Enter') buscar(); };

@@ -70,3 +70,9 @@ O código-fonte está em um arquivo só (`index.html`). Os baralhos ficam em `de
 - Em modo de movimento reduzido, a celebração é estática. Os efeitos são locais e não alteram as regras nem os dados salvos.
 - Para atualizar um aplicativo instalado, abra o jogo com internet e recarregue depois que a nova versão carregar. Não limpe os dados do site: isso pode apagar os baralhos baixados. O service worker migra os baralhos do cache anterior.
 - Teste automatizado: `node testes/efeitos.test.js`. A confirmação em Android/iOS/Windows físicos continua necessária.
+
+## Pesquisa contextual de fotos (16/12/2026)
+- Apenas o coletor integrado recebeu a melhoria: nomes alternativos por universo, filtros de metadados, classificação por confiança textual, licença indicada, resolução e proporção. Não é reconhecimento visual.
+- Até quatro consultas por pesquisa (duas fontes e duas variantes), oito segundos por consulta, cache temporário e memória local de consultas aceitas com confiança alta. Sem novas dependências nem rede durante partidas.
+- O botão automático usa somente fontes conhecidas e não substitui fotos locais ou guardadas. A busca contextual exige seleção manual; resultados incertos e substituições pedem confirmação. Duplicatas binárias entre imagens guardadas no mesmo baralho também pedem confirmação.
+- Testes: `node testes/pesquisa-fotos.test.js` e `node testes/efeitos.test.js`. Consultas simuladas; validar APIs reais e aparelhos antes de considerar a compatibilidade integral comprovada.
